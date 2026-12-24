@@ -2,7 +2,8 @@ import glob
 import importlib.util
 from os.path import basename, dirname, join
 
-modules = glob.glob(join(dirname(__file__), "*.py"))
+# Load 0_xray_core before jobs importing ORM models, regardless of filesystem order.
+modules = sorted(glob.glob(join(dirname(__file__), "*.py")))
 
 for file in modules:
     name = basename(file).replace('.py', '')
