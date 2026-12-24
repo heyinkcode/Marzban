@@ -11,6 +11,7 @@
 | 外部订阅控制 | 既有 API 设置准确到期时间，no_reset 关闭原生周期；受控交接且不修改已用流量 | [接口与并发边界](docs/EXTERNAL_SUBSCRIPTION_CONTROL.md) |
 | 首次付款期恢复 v2 | sudo独立证据恢复一条首次正数重置，不增加额度；主控需升级，v1不变 | [窄合同](docs/USAGE_CONTINUITY_V2.md) |
 | 专线 Node 授权 | 原组件用户权限弹窗、独立节点模式设置；网站按管理员归属/委派开通，查询实际生效状态 | [面板入口与通用网站API](docs/DEDICATED_NODE_ACCESS.md) |
+| 订阅主机绑定 | 超管在主机地址下选择节点；复制已绑定主机需重新选择，冲突条目不下发 | [绑定与纠错](docs/DEDICATED_NODE_ACCESS.md#订阅-hosts-与透明中转) |
 | 用量连续性修复 | sudo 审核后的单次月重置恢复，原子加回当前量且不重复累计；SQLite 严格限制 | [账目与接口](docs/USAGE_CONTINUITY.md) |
 | 节点状态 | 分别显示控制连接、资源和活动采样；在线用户不等于设备或连接数 | [活动统计](docs/NODE_ACTIVITY_AND_POLICY.md)、[连接恢复](docs/NODE_CONTROL_RESILIENCE.md) |
 | 节点出口代理 | 每个 Node 独立配置 HTTP/SOCKS5；DNS/UDP 按模式处理 | [出口与 UDP](docs/NODE_EGRESS_UDP.md) |

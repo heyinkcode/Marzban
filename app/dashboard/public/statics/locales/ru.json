@@ -1,4 +1,11 @@
 {
+  "hostsDialog.binding": "Привязка",
+  "hostsDialog.unbound": "Без привязки (обычный хост)",
+  "hostsDialog.chooseBinding": "Выберите привязку для копии хоста.",
+  "hostsDialog.missingBinding": "Исходный узел не найден. Выберите другой.",
+  "hostsDialog.conflict": "Адрес принадлежит выделенному узлу. Выберите соответствующий узел.",
+  "hostsDialog.bindingChanged": "Конфликт привязки. Снова откройте настройки и проверьте узлы.",
+  "hostsDialog.nodesFailed": "Не удалось загрузить узлы. Откройте настройки повторно.",
   "dedicated.save": "Сохранить режим доступа",
   "dedicated.userTitle": "Доступ к выделенным узлам",
   "dedicated.nodeTitle": "Настройка выделенных узлов",

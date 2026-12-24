@@ -55,6 +55,29 @@ test("host form preserves dedicated target ownership without altering legacy hos
   assert.equal(schema.safeParse({ INBOUND: [{ ...sampleHost, node_id: -1 }] }).success, false);
 });
 
+test("copied bindings require a new choice; conflicting destinations cannot be made public", () => {
+  const source = fs.readFileSync(path.join(dashboard, "src/service/hostBinding.ts"), "utf8");
+  const box = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, box);
+  const { copyHost, bindingIssue } = box.exports;
+  const nodes = [3, 4].map(id => ({ id, address: "line" + id + ".invalid", access_mode: "restricted" }));
+  const original = { ...sampleHost, node_id: 3, address: nodes[0].address };
+  const draft = copyHost(original);
+  assert.equal(original.node_id, 3);
+  assert.equal(draft.port, original.port);
+  assert.equal(bindingIssue(draft, nodes), "hostsDialog.chooseBinding");
+  assert.equal(compileHostSchema(instance.getFixedT("zh")).safeParse({ INBOUND: [draft] }).success, false);
+  draft.address = "alias.invalid, LINE4.INVALID. ";
+  for (const node_id of [3, null, undefined])
+    assert.equal(bindingIssue({ ...draft, node_id }, nodes), "hostsDialog.conflict");
+  assert.equal(bindingIssue({ ...draft, node_id: 4 }, nodes), null);
+  assert.equal(bindingIssue({ ...draft, node_id: 17 }, nodes), "hostsDialog.missingBinding");
+  assert.equal(bindingIssue(copyHost(sampleHost), nodes), null);
+  assert.equal(bindingIssue({ ...sampleHost, node_id: 4 }, nodes), null);
+});
+
 for (const language of languages) {
   const t = instance.getFixedT(language);
   const [daysAgo, hoursAgo, never, online, days] = samples[language];

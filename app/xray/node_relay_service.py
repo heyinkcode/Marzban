@@ -209,10 +209,12 @@ def relay_profiles(tag):
                          and xray.nodes.get(item["source_node_id"]) is _remote_live[item["source_node_id"]][0]))]
 
 
-def subscription_hosts(tag):
+def subscription_hosts(tag, hosts=None):
     with lock:
         inbound = xray.config.inbounds_by_tag.get(tag, {})
-        return rewrite_hosts(xray.hosts.get(tag, []), relay_profiles(tag), inbound.get("port"))
+        if hosts is None:
+            hosts = xray.hosts.get(tag, [])
+        return rewrite_hosts(hosts, relay_profiles(tag), inbound.get("port"))
 
 
 def options(db):
