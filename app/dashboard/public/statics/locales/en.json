@@ -1,4 +1,11 @@
 {
+  "hostsDialog.binding": "Bind to Node",
+  "hostsDialog.unbound": "Unbound (standard host)",
+  "hostsDialog.chooseBinding": "Choose a binding for the copied host.",
+  "hostsDialog.missingBinding": "The original Node is missing. Choose another binding.",
+  "hostsDialog.conflict": "This address belongs to a dedicated Node. Select the matching Node.",
+  "hostsDialog.bindingChanged": "Host binding conflict. Reopen settings to check the Nodes.",
+  "hostsDialog.nodesFailed": "Unable to load Nodes. Reopen settings to retry.",
   "dedicated.save": "Save access mode",
   "dedicated.userTitle": "Dedicated access",
   "dedicated.nodeTitle": "Dedicated Node settings",

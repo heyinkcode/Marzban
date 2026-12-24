@@ -51,6 +51,8 @@ import {
   proxyHostSecurity,
 } from "constants/Proxies";
 import { useHosts } from "contexts/HostsContext";
+import { NodeType, useNodesQuery } from "contexts/NodesContext";
+import { bindingIssue, copyHost } from "service/hostBinding";
 import { motion } from "framer-motion";
 import { t as translate } from "i18next";
 import { FC, useEffect, useState } from "react";
@@ -169,12 +171,14 @@ const Error = chakra(FormErrorMessage, {
 });
 
 type AccordionInboundType = {
+  nodes: NodeType[];
   hostKey: string;
   isOpen: boolean;
   toggleAccordion: () => void;
 };
 
 const AccordionInbound: FC<AccordionInboundType> = ({
+  nodes,
   hostKey,
   isOpen,
   toggleAccordion,
@@ -220,8 +224,7 @@ const AccordionInbound: FC<AccordionInboundType> = ({
   };
   const duplicateHost = (index: number) => {
     if (index < 0 || index >= hosts.length) return;
-    const hostToDuplicate = hosts[index];
-    insertHost(index + 1, hostToDuplicate);
+    insertHost(index + 1, copyHost(form.getValues(hostKey)[index]));
   };
   useEffect(() => {
     if (accordionErrors && !isOpen) {
@@ -541,6 +544,44 @@ const AccordionInbound: FC<AccordionInboundType> = ({
                     )}
                   </FormControl>
 
+                  <Controller
+                    control={form.control}
+                    name={`${hostKey}.${index}.node_id`}
+                    render={({ field }) => {
+                      const value = field.value ?? null;
+                      const issue = bindingIssue({
+                        address: form.watch(hostKey)?.[index]?.address ?? "",
+                        node_id: value,
+                      }, nodes);
+                      return (
+                        <FormControl isInvalid={!!issue}>
+                          <HStack>
+                            <FormLabel fontSize="xs" flexShrink={0} m={0}>
+                              {t("hostsDialog.binding")}
+                            </FormLabel>
+                            <Select
+                              size="sm" borderRadius="4px" minW={0}
+                              aria-label={t("hostsDialog.binding")}
+                              {...field}
+                              value={value ?? ""}
+                              onChange={event => field.onChange(event.target.value === "" ? null : Number(event.target.value))}
+                            >
+                              {value === 0 && <option disabled value="0">{t("dedicated.selectNode")}</option>}
+                              {issue === "hostsDialog.missingBinding" &&
+                                <option disabled value={value!}>#{value}</option>}
+                              <option value="">{t("hostsDialog.unbound")}</option>
+                              {nodes.map(node => (
+                                <option key={node.id} value={node.id!}>
+                                  {node.name} · #{node.id}
+                                </option>
+                              ))}
+                            </Select>
+                          </HStack>
+                          {issue && <Error>{t(issue)}</Error>}
+                        </FormControl>
+                      );
+                    }}
+                  />
                   <Accordion w="full" allowToggle>
                     <AccordionItem border="0">
                       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap" }}>
@@ -1210,6 +1251,8 @@ export const HostsDialog: FC = () => {
   const { isEditingHosts, onEditingHosts, refetchUsers, inbounds } =
     useDashboard();
   const { isLoading, hosts, fetchHosts, isPostLoading, setHosts } = useHosts();
+  const nodeQuery = useNodesQuery(isEditingHosts);
+  const nodes = nodeQuery.data ?? [];
   const toast = useToast();
   const { t } = useTranslation();
   const [openAccordions, setOpenAccordions] = useState<any>({});
@@ -1218,7 +1261,14 @@ export const HostsDialog: FC = () => {
     if (isEditingHosts) fetchHosts();
   }, [isEditingHosts]);
   const form = useForm<z.infer<typeof hostsSchema>>({
-    resolver: zodResolver(hostsSchema),
+    resolver: zodResolver(hostsSchema.superRefine((groups, ctx) => {
+      for (const [tag, entries] of Object.entries(groups)) {
+        entries.forEach((host, index) => {
+          const issue = bindingIssue(host, nodes);
+          if (issue) ctx.addIssue({ code: "custom", path: [tag, index, "node_id"], message: t(issue) });
+        });
+      }
+    })),
   });
 
   useEffect(() => {
@@ -1232,6 +1282,7 @@ export const HostsDialog: FC = () => {
     onEditingHosts(false);
   };
   const handleFormSubmit = (hosts: z.infer<typeof hostsSchema>) => {
+    if (!nodeQuery.isSuccess || isLoading || isPostLoading) return;
     setHosts(hosts)
       .then(() => {
         toast({
@@ -1246,7 +1297,7 @@ export const HostsDialog: FC = () => {
       .catch((err) => {
         if (err?.response?.status === 409 || err?.response?.status === 400) {
           toast({
-            title: err.response?._data?.detail,
+            title: err.response.status === 409 ? t("hostsDialog.bindingChanged") : err.response?._data?.detail,
             status: "error",
             isClosable: true,
             position: "top",
@@ -1291,8 +1342,9 @@ export const HostsDialog: FC = () => {
               <Text mb={3} opacity={0.8} fontSize="sm">
                 {t("hostsDialog.title")}
               </Text>
-              {isLoading && <Text as="span">{t("hostsDialog.loading")}</Text>}
-              {!isLoading &&
+              {(isLoading || nodeQuery.isLoading) && <Text as="span">{t("hostsDialog.loading")}</Text>}
+              {nodeQuery.isError && <Text color="red.500">{t("hostsDialog.nodesFailed")}</Text>}
+              {!isLoading && nodeQuery.isSuccess &&
                 hosts &&
                 (Object.keys(hosts).length > 0 ? (
                   <Accordion
@@ -1305,6 +1357,7 @@ export const HostsDialog: FC = () => {
                       {Object.keys(hosts).map((hostKey, index) => {
                         return (
                           <AccordionInbound
+                            nodes={nodes}
                             toggleAccordion={() => toggleAccordion(index)}
                             isOpen={openAccordions[String(index)]}
                             key={hostKey}
@@ -1327,7 +1380,7 @@ export const HostsDialog: FC = () => {
                   size="sm"
                   px={5}
                   isLoading={isPostLoading}
-                  disabled={isPostLoading}
+                  isDisabled={isPostLoading || isLoading || !nodeQuery.isSuccess}
                 >
                   {t("hostsDialog.apply")}
                 </Button>

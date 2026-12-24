@@ -6,6 +6,8 @@
 
 ## 认证与边界
 
+超管 `GET /api/nodes`、`GET /api/hosts`、`PUT /api/hosts`：逐入站完整替换，`node_id` 指向节点而非主机行。未知节点或专线冲突返回 409，不修改用户授权。[绑定校验与错误码](docs/DEDICATED_NODE_ACCESS.md#订阅-hosts-与透明中转)
+
 主控原生 `/api/user/{username}/entitlement` 提供概览、无写入预览、带 UUID 的提交和只读回执，管理员可独立延期、增额或明确重置；受控补回只限 sudo。[用户时间与流量 API](docs/NATIVE_USER_ENTITLEMENT.md#api) · [网站后端接入示例](docs/WEBSITE_ENTITLEMENT_API.md)（主控镜像已发布，实例需升级；[验证记录](docs/releases/native-user-entitlement-20261127.md)）。
 
 [订阅周期 API](docs/WEBSITE_SUBSCRIPTION_PERIODS.md)：同一接口增加超级管理员接管当前期、调整本期、显式开启下一期三种操作，使用 `subscription_period_capability` 探测支持。[镜像与验证记录](docs/releases/website-subscription-periods-20261127.md)。

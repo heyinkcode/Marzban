@@ -33,6 +33,7 @@ from app.models.dedicated_access import DedicatedAccessRequest
 from app.models.node import NodeCreate
 from app.models.user import UserResponse
 from app.routers import dedicated_access as routes
+from app.routers import system as system_routes
 from app.subscription.share import generate_subscription
 from app.utils import jwt
 from app.xray import node_access
@@ -120,6 +121,7 @@ class DedicatedAccessTests(unittest.TestCase):
     def start_http(self):
         app = FastAPI()
         app.include_router(routes.router)
+        app.include_router(system_routes.router)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="critical", lifespan="off"))
         self.listener = socket.socket()
         self.listener.bind(("127.0.0.1", 0))
@@ -369,6 +371,58 @@ class DedicatedAccessTests(unittest.TestCase):
             after = generate_subscription(UserResponse.model_validate(self.refresh()), fmt, False, False)
             self.assertIn(self.private.address, after)
             self.assertIn(self.user.proxies[0].settings["id"], after)
+
+    def test_host_api_rejects_mismatches_before_any_replacement_and_preserves_siblings(self):
+        path = "/api/hosts"
+        actor = "root_admin"
+        sibling = {"remark": "Public", "address": self.public.address, "port": 8443}
+        private = {"remark": "Dedicated", "address": self.private.address,
+                   "node_id": self.private.id, "port": 8443}
+        self.assertEqual(self.http("PUT", path, {TAG: [private]})[0], 403)
+        code, saved, _ = self.http("PUT", path, {TAG: [sibling, private]}, actor=actor)
+        self.assertEqual(code, 200, saved)
+        self.assertEqual(saved[TAG][1]["node_id"], self.private.id)
+        for target, error in [(None, "HOST_NODE_CONFLICT"), (self.public.id, "HOST_NODE_CONFLICT"),
+                              (9999, "HOST_NODE_NOT_FOUND")]:
+            invalid = {**private, "node_id": target, "address": "alias.invalid, " + self.private.address.upper() + "."}
+            with patch.object(crud, "update_hosts") as write:
+                code, body, _ = self.http("PUT", path, {TAG: [sibling, invalid]}, actor=actor)
+                self.assertEqual(code, 409, body)
+                self.assertEqual(body["detail"], {"code": error, "inbound_tag": TAG, "index": 1})
+                write.assert_not_called()
+            self.assertEqual(self.http("GET", path, actor=actor)[1], saved)
+        alias = {**private, "address": "alias.example.invalid"}
+        code, changed, _ = self.http("PUT", path, {TAG: [sibling, alias]}, actor=actor)
+        self.assertEqual(code, 200)
+        self.assertEqual(changed[TAG][0], saved[TAG][0])
+        self.assertEqual(changed[TAG][1], {**saved[TAG][1], "address": alias["address"]})
+
+    def test_copied_host_stays_hidden_until_rebound_before_relay(self):
+        second = Node(name="Dedicated B", address="second.example.invalid", port=62050,
+                      api_port=62051, status="connected", access_mode="restricted", access_revision=1)
+        self.db.add(second)
+        self.db.commit()
+        self.nodes[second.id] = FakeNode()
+        self.assertEqual(self.access()[0], 200)
+        self.assertEqual(self.access(user="bob", node=second.id, actor="root_admin")[0], 200)
+        bad = {**self.hosts[TAG][1], "address": [second.address], "remark": "Second"}
+        self.hosts[TAG].append(bad)
+        def render(user):
+            return generate_subscription(UserResponse.model_validate(user), "v2ray", False, False)
+        relay = {"target_address": second.address, "target_port": bad["port"] or 18443,
+                 "entry_address": "relay.example.invalid", "listen_port": 19001}
+        with patch("app.xray.node_relay_service.relay_profiles", return_value=[relay]):
+            for owner in (None, self.private.id, self.public.id, 9999):
+                bad["node_id"] = owner
+                for user in (self.user, self.other_user):
+                    result = render(user)
+                    self.assertNotIn(second.address, result)
+                    self.assertNotIn(relay["entry_address"], result)
+                    self.assertIn(self.public.address, result)
+            bad["node_id"] = second.id
+            self.assertNotIn(relay["entry_address"], render(self.user))
+            self.assertIn(relay["entry_address"], render(self.other_user))
+            self.assertNotIn(self.private.address, render(self.other_user))
 
     def test_unbound_legacy_dedicated_alias_requires_explicit_host_binding(self):
         self.access()

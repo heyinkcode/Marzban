@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app import __version__, xray
 from app.db import Session, crud, get_db
+from app.db.dedicated_access import HostBindings
 from app.models.admin import Admin
 from app.models.proxy import ProxyHost, ProxyInbound, ProxyTypes
 from app.models.system import SystemStats
@@ -80,20 +81,27 @@ def get_hosts(
     return hosts
 
 
-@router.put(
-    "/hosts", response_model=Dict[str, List[ProxyHost]], responses={403: responses._403}
-)
+@router.put("/hosts", response_model=Dict[str, List[ProxyHost]], responses={
+    403: responses._403,
+    409: {"description": "HOST_NODE_CONFLICT or HOST_NODE_NOT_FOUND with inbound_tag and zero-based index"},
+})
 def modify_hosts(
     modified_hosts: Dict[str, List[ProxyHost]],
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
 ):
-    """Modify proxy hosts and update the configuration."""
-    for inbound_tag in modified_hosts:
+    """Replace each submitted inbound's full host list after validating dedicated Node ownership."""
+    bindings = HostBindings(db)
+    for inbound_tag, entries in modified_hosts.items():
         if inbound_tag not in xray.config.inbounds_by_tag:
             raise HTTPException(
                 status_code=400, detail=f"Inbound {inbound_tag} doesn't exist"
             )
+        # Validate the whole request before replacing even the first inbound.
+        for index, host in enumerate(entries):
+            error = bindings.error(host.node_id, host.address)
+            if error:
+                raise HTTPException(409, detail={"code": error, "inbound_tag": inbound_tag, "index": index})
 
     for inbound_tag, hosts in modified_hosts.items():
         crud.update_hosts(db, inbound_tag, hosts)

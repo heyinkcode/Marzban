@@ -1,4 +1,11 @@
 {
+  "hostsDialog.binding": "绑定节点",
+  "hostsDialog.unbound": "不绑定（普通主机）",
+  "hostsDialog.chooseBinding": "复制的主机需要重新选择所属节点。",
+  "hostsDialog.missingBinding": "原节点不存在，请重新选择。",
+  "hostsDialog.conflict": "地址与专线不匹配，请绑定对应节点。",
+  "hostsDialog.bindingChanged": "主机绑定冲突，请重新打开设置核对节点。",
+  "hostsDialog.nodesFailed": "无法读取节点列表，请重新打开设置。",
   "dedicated.save": "保存访问模式",
   "dedicated.userTitle": "专线权限",
   "dedicated.nodeTitle": "专线节点设置",

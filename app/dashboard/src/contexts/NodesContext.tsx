@@ -53,10 +53,11 @@ export type NodeStore = {
   setDeletingNode: (node: NodeType | null) => void;
 };
 
-export const useNodesQuery = () => {
+export const useNodesQuery = (enabled = true) => {
   const { isEditingNodes } = useDashboard();
   return useQuery({
     queryKey: FetchNodesQueryKey,
+    enabled,
     queryFn: useNodes.getState().fetchNodes,
     refetchInterval: isEditingNodes ? 3000 : undefined,
     refetchOnWindowFocus: false,

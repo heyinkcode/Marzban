@@ -1,4 +1,11 @@
 {
+  "hostsDialog.binding": "اتصال به نود",
+  "hostsDialog.unbound": "بدون اتصال (میزبان عادی)",
+  "hostsDialog.chooseBinding": "برای میزبان کپی‌شده نود را دوباره انتخاب کنید.",
+  "hostsDialog.missingBinding": "نود قبلی یافت نشد. نود دیگری انتخاب کنید.",
+  "hostsDialog.conflict": "این آدرس متعلق به نود اختصاصی است. نود مربوطه را انتخاب کنید.",
+  "hostsDialog.bindingChanged": "اتصال میزبان ناسازگار است. تنظیمات را دوباره باز کنید و نودها را بررسی کنید.",
+  "hostsDialog.nodesFailed": "بارگیری نودها ناموفق بود. تنظیمات را دوباره باز کنید.",
   "dedicated.save": "ذخیره حالت دسترسی",
   "dedicated.userTitle": "دسترسی اختصاصی",
   "dedicated.nodeTitle": "تنظیم نود اختصاصی",

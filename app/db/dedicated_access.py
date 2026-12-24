@@ -16,10 +16,37 @@ class AccessError(RuntimeError):
         self.code, self.status = code, status
 
 
+def address_key(address):
+    return address.strip().rstrip(".").strip("[]").lower()
+
+
+class HostBindings:
+    """Check ownership against configured destinations only, never guessing DNS aliases."""
+
+    def __init__(self, db):
+        self.modes = {}
+        self.by_address = {}
+        for node in db.query(Node.id, Node.address, Node.access_mode):
+            self.modes[node.id] = node.access_mode
+            if node.access_mode != "public":
+                self.by_address.setdefault(address_key(node.address), set()).add(node.id)
+
+    def error(self, node_id, addresses):
+        if node_id is not None and node_id not in self.modes:
+            return "HOST_NODE_NOT_FOUND"
+        if isinstance(addresses, str):
+            addresses = addresses.split(",")
+        for address in addresses:
+            owners = self.by_address.get(address_key(address))
+            if owners and owners != {node_id}:
+                return "HOST_NODE_CONFLICT"
+        return None
+
+
 def validate_distinct_core(db, address, mode, excluding=None):
-    normalized = address.strip().strip("[]").rstrip(".").lower()
+    normalized = address_key(address)
     collisions = [node for node in db.query(Node).all() if node.id != excluding
-                  and node.address.strip().strip("[]").rstrip(".").lower() == normalized]
+                  and address_key(node.address) == normalized]
     if collisions and (mode == "restricted" or any(node.access_mode == "restricted" for node in collisions)):
         raise ValueError("Dedicated Nodes require a distinct server/core, not a duplicate Node address")
 
@@ -182,33 +209,21 @@ def filter_hosts(hosts, username=None, created_at=None, protocol=None):
         return hosts
     from app.db import GetDB
     with GetDB() as db:
-        nodes = {node.id: node for node in db.query(Node).all()}
-        restricted = {key for key, node in nodes.items() if node.access_mode != "public"}
-        if not restricted:
-            return hosts
-        by_address = {}
-        for node in nodes.values():
-            by_address.setdefault(node.address.strip().lower(), set()).add(node.id)
+        bindings = HostBindings(db)
+        if not bindings.by_address:
+            return [h for h in hosts if h.get("node_id") is None or h["node_id"] in bindings.modes]
         user = db.query(User).filter(User.username == username).first() if username else None
         if user is not None and (created_at is None or user.created_at != created_at):
             user = None
-        allowed = {key for key in restricted if nodes[key].access_mode == "restricted"
+        allowed = {key for key, mode in bindings.modes.items() if mode == "restricted"
                    and user is not None and is_usable(user) and has_grant(db, key, user)}
         result = []
         for host in hosts:
             node_id = host.get("node_id")
-            if node_id is not None:
-                if node_id not in nodes:
-                    continue
-                if node_id in restricted and (node_id not in allowed or protocol not in SUPPORTED_PROTOCOLS):
-                    continue
-            else:
-                # Legacy manually entered addresses must not bypass ownership.
-                addresses = host.get("address", [])
-                if isinstance(addresses, str):
-                    addresses = addresses.split(",")
-                matches = set().union(*(by_address.get(address.strip().lower(), set()) for address in addresses))
-                if matches & restricted:
-                    continue  # Require an explicit node_id, including comma-separated Hosts.
+            if bindings.error(node_id, host.get("address", [])):
+                continue
+            if (node_id is not None and bindings.modes[node_id] != "public"
+                    and (node_id not in allowed or protocol not in SUPPORTED_PROTOCOLS)):
+                continue
             result.append(host)
         return result
