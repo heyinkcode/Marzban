@@ -14,7 +14,7 @@
 | 账号线路权限 | 超级管理员按账号指定一条或多条本机、公共或已授权专线；可恢复默认，网站可查同步状态 | [使用与通用 API](docs/USER_LINE_ACCESS.md) |
 | 订阅主机绑定 | 超管在主机地址下选择节点；复制已绑定主机需重新选择，冲突条目不下发 | [绑定与纠错](docs/DEDICATED_NODE_ACCESS.md#订阅-hosts-与透明中转) |
 | 用量连续性修复 | sudo 审核后的单次月重置恢复，原子加回当前量且不重复累计；SQLite 严格限制 | [账目与接口](docs/USAGE_CONTINUITY.md) |
-| 节点状态 | 分别显示控制连接、资源和活动采样；在线用户不等于设备或连接数 | [活动统计](docs/NODE_ACTIVITY_AND_POLICY.md)、[连接恢复](docs/NODE_CONTROL_RESILIENCE.md) |
+| 节点状态 | DNS 恢复后自动重试未建会话的节点；分别显示控制连接、资源和活动采样，在线用户不等于设备或连接数 | [活动统计](docs/NODE_ACTIVITY_AND_POLICY.md)、[连接恢复](docs/NODE_CONTROL_RESILIENCE.md) |
 | 节点出口代理 | 每个 Node 独立配置 HTTP/SOCKS5；DNS/UDP 按模式处理 | [出口与 UDP](docs/NODE_EGRESS_UDP.md) |
 | 出口连接检测 | 从目标 Node 检测代理握手、HTTPS 出口和所选 DNS/UDP；不是客户端整链测速 | [检测与安全应用](docs/EGRESS_PROBE.md) |
 | 透明中转 | 选择 Marzban 或源 Node 转发到目标 Node；原订阅名称、数量和目标出口保留 | [中转设置](docs/NODE_RELAY_SOURCES.md)、[分段测速](docs/NODE_RELAY_TESTING.md) |

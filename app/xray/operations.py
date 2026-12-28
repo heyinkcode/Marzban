@@ -450,8 +450,18 @@ def _operate_node(node_id, config, restart, automatic):
         # Reuse an expired transport instead of disconnecting (which stops the
         # remote core). Refresh its authenticated session only when necessary.
         stage = "Control session / TLS"
-        if not node.connected:
-            node.connect()
+        if not node.check_control_session():
+            try:
+                node.connect()
+            except Exception:
+                # Under the lifecycle lock, forget only a failed candidate.
+                # Never call remote /disconnect or replay /connect here: a
+                # lost reply may have left the remote core serving users.
+                if xray.nodes.get(node_id) is node and not node.has_control_session:
+                    del xray.nodes[node_id]
+                    logger.info("Node %s: unconfirmed %s; re-detect on next attempt",
+                                node_id, type(node).__name__)
+                raise
 
         stage = "Prepare node configuration / health"
         if config is None:
@@ -514,7 +524,9 @@ def check_node_health(node_id):
         if monotonic() < _node_retry_after.get(node_id, 0):
             return None
         node = xray.nodes.get(node_id)
-        if node is None or not node.connected:
+        # An uncertain ping must back off, not trigger a configuration
+        # restart on an already-authenticated node with scoped accounts.
+        if node is None or not node.check_control_session():
             return "connect"
         if not node.started:
             return "connect"

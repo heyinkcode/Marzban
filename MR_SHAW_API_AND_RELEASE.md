@@ -39,7 +39,7 @@ sudo-only `/api/usage-continuity/v1` 的 preview、repairs POST 与 receipt GET�
 | GET `/nodes`、GET `/node/{node_id}` | 读取节点及标识 | [节点路由源码](app/routers/node.py) |
 | POST `/node`、PUT、DELETE `/node/{node_id}` | 原节点增删改；可触发相应生命周期操作 | [节点路由源码](app/routers/node.py) |
 | GET `/node/{node_id}/health` | 资源、活动来源和策略快照，不重置计费统计 | [活动与策略](docs/NODE_ACTIVITY_AND_POLICY.md) |
-| POST `/node/{node_id}/reconnect` | 原异步重连，响应不代表已完成握手 | [控制连接与恢复](docs/NODE_CONTROL_RESILIENCE.md) |
+| POST `/node/{node_id}/reconnect` | 异步受理；未取得会话的失败连接会重新识别协议，结果用 GET 读回。DNS 恢复后亦可等待自动重试 | [控制连接与恢复](docs/NODE_CONTROL_RESILIENCE.md) |
 | GET `/node/{node_id}/egress` | 读取此 Node 的脱敏出口配置，不返回密码 | [出口字段和 UDP](docs/NODE_EGRESS_UDP.md) |
 | PUT、DELETE `/node/{node_id}/egress` | 应用/移除出口；Node 重启与 API 确认后才提交保存值 | [安全应用及失败边界](docs/EGRESS_PROBE.md) |
 | POST `/node/{node_id}/egress/test` | 检测当前草稿；不保存、不重启业务核心 | [请求、结果与错误码](docs/EGRESS_PROBE.md) |

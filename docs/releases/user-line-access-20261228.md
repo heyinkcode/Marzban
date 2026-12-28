@@ -14,7 +14,11 @@
 
 ## 发布状态
 
-提交前仅完成本地验证。合并、镜像可拉取、服务器更新及真实业务验收须分别确认。
+- [PR #38](https://github.com/heyinkcode/Marzban/pull/38) 合并至 `master`：`67078f4e2ece841a4e35731d73df5886cc8e9fc6`。[正式构建 52213807446](https://github.com/heyinkcode/Marzban/actions/runs/52213807446) 已成功，包含 Linux 后端、前端、真实 Xray 中转、隔离容器迁移与失败保护检查。
+- 2026-12-28 匿名读回 `ghcr.io/heyinkcode/marzban:latest` 的镜像索引 `sha256:dc39d2eb6faf8bd7a129652bf3d87da4b8ea4ce84468813ed73768d20dd0982c`。两个平台的 OCI revision 均与上述提交相同。此为发布时快照，`latest` 会随后续发布变动。
+  - linux/amd64：`sha256:d45c65f30c9e13049855090148837f10085f7d2b46d4a32fb1d7b30d909c51a4`
+  - linux/arm64：`sha256:597317c2d6ac0f18258b679d6f4959ea7925f52e8e4837cc38dd5a8da933d87c`
+- 镜像发布不代表任何现有实例已更新。请按下方清单独立验收。
 
 ## 升级检查
 

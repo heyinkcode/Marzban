@@ -122,6 +122,7 @@ class NodeConnectionOrderTests(unittest.TestCase):
         self.addCleanup(operations._node_retry_after.clear)
         self.events = []
         self.node = Mock(connected=False)
+        self.node.check_control_session.side_effect = lambda: self.node.connected
         self.node.connect.side_effect = self.connect
         self.node.get_health.side_effect = self.health
         self.node.start.side_effect = self.start
