@@ -19,6 +19,7 @@ from websocket import WebSocketConnectionClosedException, WebSocketTimeoutExcept
 from app.xray.config import XRayConfig
 from xray_api import XRay as XRayAPI
 
+NODE_DISCOVERY_TIMEOUT = 5
 NODE_CONNECT_TIMEOUT = 15
 NODE_CONTROL_TIMEOUT = (10, 10)  # TCP/TLS connection, then response read
 NODE_API_READY_TIMEOUT = 10
@@ -131,7 +132,8 @@ class ReSTXRayNode:
             exc = NodeAPIError(res.status_code, data.get('detail', f'HTTP {res.status_code}'))
             raise exc
 
-    def _check_session(self):
+    def check_control_session(self):
+        """Return False only for a missing session; surface probe errors."""
         if not self._session_id:
             return False
         try:
@@ -147,9 +149,14 @@ class ReSTXRayNode:
             raise
 
     @property
+    def has_control_session(self):
+        """Local ownership only: a failed ping does not invalidate a session."""
+        return self._session_id is not None
+
+    @property
     def connected(self):
         try:
-            return self._check_session()
+            return self.check_control_session()
         except NodeAPIError:
             return False
 
@@ -180,7 +187,7 @@ class ReSTXRayNode:
         if self._session_id:
             # /connect on an already connected Node stops its running core.
             # Reuse a valid session; propagate transient errors without takeover.
-            if self._check_session():
+            if self.check_control_session():
                 return
         self._node_cert = ssl.get_server_certificate((self.address, self.port), timeout=NODE_CONNECT_TIMEOUT)
         self._node_certfile = string_to_temp_file(self._node_cert)
@@ -457,6 +464,15 @@ class RPyCXRayNode:
             raise
 
     @property
+    def has_control_session(self):
+        # connect() only publishes this handle after a successful RPC ping.
+        return getattr(self, "connection", None) is not None
+
+    def check_control_session(self):
+        # Unlike the REST availability property, RPC ping propagates timeouts.
+        return self.connected
+
+    @property
     def connected(self):
         try:
             self.connection.ping()
@@ -665,29 +681,19 @@ class XRayNode:
                 ssl_cert: str,
                 usage_coefficient: float = 1):
 
-        # trying to detect what's the server of node
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.settimeout(1)
-                s.connect((address, port))
-                s.send(b'HEAD / HTTP/1.0\r\n\r\n')
+        # This legacy probe is only a hint. DNS, TCP setup, timeouts and
+        # local certificate errors say nothing about the remote protocol.
+        transport = ReSTXRayNode
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(NODE_DISCOVERY_TIMEOUT)
+            s.connect((address, port))
+            try:
+                s.sendall(b'HEAD / HTTP/1.0\r\n\r\n')
                 s.recv(1024)
-            # it might be uvicorn
-            return ReSTXRayNode(
-                address=address,
-                port=port,
-                api_port=api_port,
-                ssl_key=ssl_key,
-                ssl_cert=ssl_cert,
-                usage_coefficient=usage_coefficient
-            )
-        except Exception:
-            # if might be rpyc
-            return RPyCXRayNode(
-                address=address,
-                port=port,
-                api_port=api_port,
-                ssl_key=ssl_key,
-                ssl_cert=ssl_cert,
-                usage_coefficient=usage_coefficient
-            )
+            except (ConnectionResetError, BrokenPipeError):
+                # Older RPC listeners can reset an established socket on
+                # the plaintext probe. Uvicorn normally returns EOF instead.
+                transport = RPyCXRayNode
+        return transport(address=address, port=port, api_port=api_port,
+                         ssl_key=ssl_key, ssl_cert=ssl_cert,
+                         usage_coefficient=usage_coefficient)
