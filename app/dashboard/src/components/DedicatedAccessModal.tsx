@@ -4,6 +4,7 @@ import {
   ModalOverlay, Select, Skeleton, Stack, Text, Tooltip, useDisclosure, useToast, usePrefersReducedMotion,
 } from "@chakra-ui/react";
 import { ShieldCheckIcon } from "@heroicons/react/24/outline";
+import { LineAccessEditor } from "./LineAccessEditor";
 import { NodeType, FetchNodesQueryKey } from "contexts/NodesContext";
 import useGetUser from "hooks/useGetUser";
 import { useEffect, useRef, useState } from "react";
@@ -117,14 +118,16 @@ export function DedicatedUserAccessButton({ username, compact = false }: { usern
   const { userData } = useGetUser();
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
+  const [showGrants, setShowGrants] = useState(false);
+  const lines = userData.is_sudo && !showGrants;
   const query = useQuery(["dedicated-user-access", userData.username, username], () => loadUserAccess(username), {
-    enabled: modal.isOpen && !!userData.username, retry: false, refetchOnWindowFocus: false,
+    enabled: modal.isOpen && !!userData.username && !lines, retry: false, refetchOnWindowFocus: false,
     refetchInterval: modal.isOpen && !busy ? 10000 : false,
   });
   return <>
     <Tooltip label={t("dedicated.userTitle")}>
       <Button type="button" size="sm" minH="44px" px={compact ? 2 : 3} variant="ghost" isDisabled={!userData.username}
-        aria-label={`${t("dedicated.userTitle")} · ${username}`} onClick={(event) => { event.stopPropagation(); modal.onOpen(); }}>
+        aria-label={`${t("dedicated.userTitle")} · ${username}`} onClick={(event) => { event.stopPropagation(); setShowGrants(false); modal.onOpen(); }}>
         <ShieldCheckIcon width={18} />{!compact && <Text ml={2}>{t("dedicated.userTitle")}</Text>}
       </Button>
     </Tooltip>
@@ -134,6 +137,8 @@ export function DedicatedUserAccessButton({ username, compact = false }: { usern
         <ModalHeader fontSize="md" pr={12} overflowWrap="anywhere">{username} · {t("dedicated.userTitle")}</ModalHeader>
         <ModalCloseButton isDisabled={busy} />
         <ModalBody pt={0} sx={{ "@media (prefers-reduced-motion: reduce)": { ".chakra-skeleton": { animation: "none" } } }}>
+          {lines ? <LineAccessEditor key={username} username={username} actor={userData.username}
+            busy={busy} lock={setBusy} grants={() => setShowGrants(true)} /> : <>
           <Alert status="info" borderRadius="md" mb={4} alignItems="flex-start"><AlertIcon />
             <Text fontSize="xs">{t("dedicated.userHelp")}</Text></Alert>
           {query.isLoading && <Stack><Skeleton h="78px" /><Skeleton h="78px" /></Stack>}
@@ -142,11 +147,14 @@ export function DedicatedUserAccessButton({ username, compact = false }: { usern
           {!query.isError && <Stack spacing={3}>{query.data?.nodes.map(node => <AccessRow key={node.id} node={node}
             state={query.data.states.find(state => state.node_id === node.id)} actor={userData.username}
             username={username} locked={busy || query.isFetching} lock={setBusy} refresh={() => query.refetch()} />)}</Stack>}
+          </>}
         </ModalBody>
-        <ModalFooter gap={2}>
+        {!lines && <ModalFooter gap={2} flexWrap="wrap">
+          {userData.is_sudo && <Button type="button" size="sm" variant="link" colorScheme="primary" me="auto"
+            isDisabled={busy} onClick={() => setShowGrants(false)}>{t("lines.back")}</Button>}
           <Button type="button" size="sm" onClick={() => query.refetch()} isLoading={query.isFetching} isDisabled={busy}>{t("dedicated.refresh")}</Button>
           <Button type="button" size="sm" onClick={modal.onClose} isDisabled={busy}>{t("cancel")}</Button>
-        </ModalFooter>
+        </ModalFooter>}
       </ModalContent>
     </Modal>
   </>;

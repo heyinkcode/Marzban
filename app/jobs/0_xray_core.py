@@ -74,6 +74,8 @@ def start_core():
     scheduler.add_job(core_health_check, 'interval',
                       seconds=JOB_CORE_HEALTH_CHECK_INTERVAL,
                       coalesce=True, max_instances=1)
+    from app.xray.line_access import reconcile
+    scheduler.add_job(reconcile, 'interval', seconds=30, coalesce=True, max_instances=1)
 
 
 @app.on_event("shutdown")

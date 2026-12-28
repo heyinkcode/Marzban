@@ -8,7 +8,8 @@ from app.db import get_db
 from app.db.models import Admin as DBAdmin, DedicatedNodeAdmin, DedicatedNodeOperation, Node
 from app.db import dedicated_access as service
 from app.models.admin import Admin
-from app.models.dedicated_access import DedicatedAccessRequest, DedicatedAccessResult, NodeAccessRequest
+from app.models.dedicated_access import (DedicatedAccessRequest, DedicatedAccessResult, NodeAccessRequest,
+                                         LineAccessRequest, LineAccessResult)
 
 class SafeAccessRoute(APIRoute):
     def get_route_handler(self):
@@ -47,6 +48,37 @@ def call(db, action):
         db.rollback()
         # No transport/decryption/DB details or proxy credentials in responses.
         raise HTTPException(503, detail={"code": "DEDICATED_ACCESS_UNAVAILABLE"}, headers={"Cache-Control": "no-store"}) from None
+
+
+@router.get("/user/{username}/line-access", response_model=LineAccessResult)
+def get_line_access(username: str, response: Response, db=Depends(get_db),
+                    actor=Depends(Admin.check_sudo_admin)):
+    """Read selectable subscription lines, current scope and application status."""
+    from app.db import line_access
+    no_store(response)
+    return call(db, lambda: line_access.read(db, actor, username))
+
+
+@router.put("/user/{username}/line-access", response_model=LineAccessResult, responses={
+    202: {"model": LineAccessResult, "description": "Saved; some targets not confirmed"},
+    409: {"description": "LINE_ACCESS_CHANGED or LINE_UNAVAILABLE"},
+})
+def put_line_access(username: str, request: LineAccessRequest, response: Response,
+                    db=Depends(get_db), actor=Depends(Admin.check_sudo_admin)):
+    """Replace only the line scope. This does not grant any dedicated Node."""
+    from app.db import line_access
+    from app.xray.line_access import reconcile
+    no_store(response)
+
+    def action():
+        user_id = service.authorized_user(db, actor, username).id
+        line_access.save(db, actor, username, request)
+        reconcile(user_id)
+        db.expire_all()
+        result = line_access.read(db, actor, username)
+        response.status_code = 200 if result["sync_state"] == "synced" else 202
+        return result
+    return call(db, action)
 
 
 @router.get("/dedicated-nodes")

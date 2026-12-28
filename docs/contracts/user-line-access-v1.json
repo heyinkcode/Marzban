@@ -1,0 +1,77 @@
+{
+  "capability": "user-line-access-v1",
+  "authentication": "superadmin Bearer token on a trusted server",
+  "endpoints": [
+    [
+      "GET",
+      "/api/user/{username}/line-access"
+    ],
+    [
+      "PUT",
+      "/api/user/{username}/line-access"
+    ]
+  ],
+  "request": {
+    "required": [
+      "mode",
+      "line_ids",
+      "expected_revision"
+    ],
+    "additionalProperties": false,
+    "mode": [
+      "default",
+      "selected"
+    ],
+    "selected": "1..512 distinct line_id UUIDs returned by GET, reason must be null",
+    "default": "explicit empty array only",
+    "expected_revision": "current GET revision, not a Node revision"
+  },
+  "result": [
+    "capability",
+    "username",
+    "revision",
+    "mode",
+    "line_ids",
+    "lines",
+    "unavailable_count",
+    "sync_state",
+    "pending_targets",
+    "failed_targets"
+  ],
+  "line": [
+    "line_id",
+    "label",
+    "node_id",
+    "kind",
+    "inbound_tag",
+    "reason"
+  ],
+  "kinds": [
+    "public",
+    "main",
+    "restricted"
+  ],
+  "reasons": [
+    null,
+    "grant",
+    "disabled",
+    "unsupported"
+  ],
+  "states": [
+    "synced",
+    "pending",
+    "error"
+  ],
+  "supported_protocols": [
+    "vless",
+    "vmess",
+    "trojan"
+  ],
+  "write_status": {
+    "200": "scope applied",
+    "202": "saved, read status before proceeding",
+    "409": "LINE_ACCESS_CHANGED or LINE_UNAVAILABLE",
+    "422": "invalid request"
+  },
+  "side_effects": "Replace the account allowlist and reconcile Xray credentials; no grant, expiry, quota or billing changes."
+}

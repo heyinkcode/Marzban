@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OLD_HEAD, NEW_HEAD = "c345de67fa89", "d456ef78ab90"
 NATIVE_HEAD = "e567fa89bc01"
 PERIOD_HEAD = "f678ab90cd12"
+LINE_HEAD = "a789bc01de23"
 
 
 def verify(xray=None):
@@ -47,7 +48,7 @@ import app.db.models
 old = sa.MetaData()
 excluded = {'nodes': {'access_mode', 'access_revision'}, 'hosts': {'node_id'}}
 for table in Base.metadata.sorted_tables:
-    if table.name.startswith('dedicated_node_') or table.name in {'user_entitlement_operations', 'user_subscription_periods'}:
+    if table.name.startswith('dedicated_node_') or table.name in {'user_entitlement_operations', 'user_subscription_periods', 'user_line_access'}:
         continue
     columns = [column._copy() for column in table.columns if column.name not in excluded.get(table.name, set())]
     sa.Table(table.name, old, *columns)
@@ -101,7 +102,8 @@ engine.dispose()
             migrate("downgrade", NEW_HEAD)
             assert snapshot() == before
             migrate("upgrade", "head")
-            assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == PERIOD_HEAD
+            assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == LINE_HEAD
+            assert db.execute("SELECT COUNT(*) FROM user_line_access").fetchone()[0] == 0
             assert db.execute("SELECT COUNT(*) FROM user_subscription_periods").fetchone()[0] == 0
             assert snapshot() == before
             migrate("downgrade", NATIVE_HEAD)
@@ -115,8 +117,18 @@ engine.dispose()
             assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == PERIOD_HEAD
             assert db.execute("SELECT COUNT(*) FROM user_subscription_periods").fetchone()[0] == 1
             assert snapshot() == before
+            migrate("upgrade", "head")
+            db.execute("""INSERT INTO user_line_access
+                (user_id,user_created_at,mode,line_ids,revision,updated_by,updated_at)
+                VALUES (1,'2026-01-01','selected','["line"]','test','admin','2026-01-01')""")
+            db.commit()
+            result = migrate("downgrade", PERIOD_HEAD, success=False)
+            assert "Restricted user lines exist" in result.stderr
+            assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == LINE_HEAD
+            assert db.execute("SELECT mode FROM user_line_access").fetchone()[0] == "selected"
+            assert snapshot() == before
     return {"migration": "passed", "head": NEW_HEAD, "data": "synthetic-only",
-            "native_entitlement_head": NATIVE_HEAD, "subscription_period_head": PERIOD_HEAD,
+            "native_entitlement_head": NATIVE_HEAD, "subscription_period_head": PERIOD_HEAD, "line_head": LINE_HEAD,
             "complete_historical_chain": os.name != "nt", "production_changed": False}
 
 

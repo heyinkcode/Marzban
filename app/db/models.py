@@ -99,6 +99,7 @@ class User(Base):
         "UserDevice", back_populates="user", cascade="all, delete-orphan"
     )
     dedicated_nodes = relationship("DedicatedNodeGrant", back_populates="user", cascade="all, delete-orphan")
+    line_access = relationship("UserLineAccess", uselist=False, cascade="all, delete-orphan")
     usage_logs = relationship("UserUsageResetLogs", back_populates="user")  # maybe rename it to reset_usage_logs?
     usage_recoveries = relationship(
         "UserUsageRecovery", viewonly=True,
@@ -426,6 +427,19 @@ class Node(Base):
     dedicated_admins = relationship("DedicatedNodeAdmin", back_populates="node", cascade="all, delete-orphan")
     egress = relationship("NodeEgress", back_populates="node", uselist=False, cascade="all, delete-orphan")
     relay = relationship("NodeRelay", back_populates="node", foreign_keys="NodeRelay.node_id", uselist=False, cascade="all, delete-orphan")
+
+
+class UserLineAccess(Base):
+    """An absent record means legacy access. An empty selected scope never does."""
+    __tablename__ = "user_line_access"
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_created_at = Column(DateTime, nullable=False)
+    mode = Column(String(12), nullable=False)
+    line_ids = Column(JSON, nullable=False)
+    revision = Column(String(36), nullable=False)
+    updated_by = Column(String(34), nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (CheckConstraint("mode IN ('default', 'selected')", name="ck_line_access_mode"),)
 
 
 class DedicatedNodeGrant(Base):

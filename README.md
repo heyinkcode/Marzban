@@ -55,6 +55,12 @@
 
 > **Community fork of [Gozargah/Marzban](https://github.com/Gozargah/Marzban):** Adds per-Node egress management, relay routing, health monitoring and HWID registration controls. See the [feature guide](FORK_FEATURES.md) and [documentation](docs/README.md) for setup and limitations.
 
+**Installed panel · [Command menu](docs/COMMANDS.md)** — run over SSH to see available commands:
+
+```bash
+sudo marzban help
+```
+
 <p align="center">
   <a href="https://github.com/gozargah/marzban" target="_blank" rel="noopener noreferrer" >
     <img src="https://github.com/Gozargah/Marzban-docs/raw/master/screenshots/preview.png" alt="Marzban screenshots" width="600" height="auto">

@@ -10,6 +10,27 @@ export type DedicatedNode = {
   id: number; name: string; enabled: boolean; status: string;
 };
 export type PendingAccess = { operation_id: string; granted: boolean };
+export type LineMode = "default" | "selected";
+export type LineAccess = {
+  capability: "user-line-access-v1"; username: string; mode: LineMode; revision: string;
+  line_ids: string[]; unavailable_count: number; sync_state: AccessState["sync_state"];
+  lines: {
+    line_id: string; label: string; inbound_tag: string; node_id: number | null;
+    kind: "main" | "public" | "restricted"; reason: "grant" | "disabled" | "unsupported" | null;
+  }[];
+};
+
+export async function lineAccess(username: string, draft?: {
+  mode: LineMode; line_ids: string[]; expected_revision: string;
+}) {
+  const result = await fetch<LineAccess>(`/user/${encodeURIComponent(username)}/line-access`, {
+    retry: 0, ...(draft ? { method: "PUT", body: draft, timeout: 90000 } : {}),
+  });
+  if (result.capability !== "user-line-access-v1" || result.username !== username ||
+      !Array.isArray(result.lines) || !Array.isArray(result.line_ids) || !result.revision ||
+      !["default", "selected"].includes(result.mode)) throw new Error("INVALID_LINE_ACCESS");
+  return result;
+}
 export type NodeAccessPolicy = Pick<AccessState, "sync_state" | "policy_revision" | "applied_revision"> & {
   node_id: number; access_mode: "public" | "restricted";
 };

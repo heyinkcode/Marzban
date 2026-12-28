@@ -1,10 +1,14 @@
 # 扩展接口索引
 
+[网站 API 目录与对接顺序](docs/API.md) · [主控与 Node 命令菜单](docs/COMMANDS.md) · [文档中心](docs/README.md)
+
 分发所有者迁为 heyinkcode，API/认证/端口合同无变化；[升级边界](docs/GITHUB_NAMESPACE_MIGRATION.md)。
 
 本文只维护现行接口入口和副作用；完整字段、错误码、兼容条件见对应合同。历史 API 描述见[按功能归档](docs/releases/README.md)，不能当作现行合同。
 
 ## 认证与边界
+
+`user-line-access-v1`：超管 `GET /api/user/{username}/line-access` 同时查询可选目录、账号范围、版本和同步状态；同路径 PUT 完整替换选择或显式恢复默认，不授予专线。见[通用网站接入与示例](docs/USER_LINE_ACCESS.md)、[机器可读合同](docs/contracts/user-line-access-v1.json)。
 
 超管 `GET /api/nodes`、`GET /api/hosts`、`PUT /api/hosts`：逐入站完整替换，`node_id` 指向节点而非主机行。未知节点或专线冲突返回 409，不修改用户授权。[绑定校验与错误码](docs/DEDICATED_NODE_ACCESS.md#订阅-hosts-与透明中转)
 
@@ -26,7 +30,7 @@ sudo-only `/api/usage-continuity/v1` 的 preview、repairs POST 与 receipt GET�
 
 ## 本机、Node 与出口
 
-| 方法与路径（含 `/api` 前缀） | 作用与副作用 | 合同 |
+| 方法与路径（下表调用时需在开头加 `/api`） | 作用与副作用 | 合同 |
 | --- | --- | --- |
 | GET、PUT `/node/main/usage` | 读取/保存本机使用系数，仅影响后续本机业务计费 | [范围、校验与迁移](docs/MAIN_USAGE_COEFFICIENT.md) |
 | GET、PUT、DELETE `/node/main/egress` | 读取/应用/移除本机出口；仅重启本机业务核心，确认后提交 | [本机合同](docs/MAIN_EGRESS.md) |

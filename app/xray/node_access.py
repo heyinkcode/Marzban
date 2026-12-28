@@ -21,11 +21,12 @@ def scope_config(config, identities):
 
 
 def prepare_config(config, node_id, dbnode=None):
+    from app.xray.line_access import scope_config as filter_lines
     from app.db import GetDB
     from app.db.dedicated_access import policy_snapshot
     if dbnode is not None and getattr(dbnode, "access_mode", "public") == "public":
         revision = getattr(dbnode, "access_revision", 0)
-        return config, "public", revision if isinstance(revision, int) else 0
+        return filter_lines(config, node_id), "public", revision if isinstance(revision, int) else 0
     with GetDB() as db:
         mode, revision, identities = policy_snapshot(db, node_id)
     if mode == "restricted":
@@ -36,10 +37,12 @@ def prepare_config(config, node_id, dbnode=None):
             if inbound.get("protocol") in SUPPORTED_PROTOCOLS:
                 inbound.setdefault("settings", {})["clients"] = []
         config = config.include_db_users()
-    return scope_config(config, identities), mode, revision
+    return filter_lines(scope_config(config, identities), node_id), mode, revision
 
 
-def acknowledge(node, mode, revision):
+def acknowledge(node, mode, revision, config=None):
+    from app.xray.line_access import acknowledge as acknowledge_lines
+    acknowledge_lines(node, config)
     node.access_mode = mode
     node.access_applied_revision = revision
     node.access_sync_error = False
@@ -90,7 +93,7 @@ def reconcile(node_id):
             node.restart(for_node(base, egress, health))
             if not node.started:
                 raise RuntimeError("Node readiness not confirmed")
-            acknowledge(node, mode, revision)
+            acknowledge(node, mode, revision, base)
             xray.operations.sync_node_device_policies(node_id)
         except Exception:
             node.access_sync_error = True
@@ -110,7 +113,22 @@ class GuardedNodeAPI:
         from app import xray
         from app.db import GetDB
         from app.db.dedicated_access import policy_snapshot
-        with xray.operations.node_lifecycle_lock(self.node_id):
+        from app.db.line_access import scopes
+        from app.xray.line_access import account_id
+        lock = xray.core.lifecycle_lock if self.node_id is None else xray.operations.node_lifecycle_lock(self.node_id)
+        with lock:
+            uid = account_id(user.email)
+            if uid is not None:
+                with GetDB() as db:
+                    allowed = scopes(db, self.node_id, uid).get(uid)
+                if allowed is not None and tag not in allowed:
+                    try:
+                        self.api.remove_inbound_user(tag=tag, email=user.email, timeout=timeout)
+                    except xray.exc.EmailNotFoundError:
+                        pass
+                    return None
+            if self.node_id is None:
+                return self.api.add_inbound_user(tag=tag, user=user, timeout=timeout)
             live = xray.nodes.get(self.node_id)
             if live is not None and getattr(live, "access_mode", "public") == "public":
                 return self.api.add_inbound_user(tag=tag, user=user, timeout=timeout)

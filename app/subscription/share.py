@@ -273,7 +273,7 @@ def process_inbounds_and_tags(
             host_inbound = inbound.copy()
             # Check the original destination before a relay replaces it with a shared entry.
             eligible = filter_hosts(xray.hosts.get(tag, []), identity.get("username"),
-                                    identity.get("created_at"), protocol.value)
+                                    identity.get("created_at"), protocol.value, tag=tag)
             for host in subscription_hosts(tag, eligible):
                 sni = ""
                 sni_list = host["sni"] or inbound["sni"]

@@ -20,6 +20,7 @@ class EgressApplyTests(unittest.TestCase):
     def setUp(self):
         main_test.MainUsageTests.setUp(self)
         self.stack=ExitStack()
+        self.stack.enter_context(patch("app.db.SessionLocal", self.sessions))
         self.stack.enter_context(patch.object(store,"_cipher",return_value=Fernet(Fernet.generate_key())))
         self.remote=Mock(connected=True)
         self.remote.get_health.return_value={"source":"node-runtime","capabilities":[service.CAPABILITY,"managed-outbounds-v1","managed-outbounds-udp-v1"]}

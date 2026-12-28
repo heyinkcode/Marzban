@@ -10,7 +10,7 @@
 | 功能入口与边界摘要 | FORK_FEATURES |
 | 操作、配置、兼容限制、接口合同 | 对应 docs 功能专页；配置变量见 [CONFIGURATION](CONFIGURATION.md) |
 | 更新摘要 | CHANGELOG：日期、一句改动、专页链接 |
-| API 导航与当前路径 | [接口索引](../MR_SHAW_API_AND_RELEASE.md)，不粘贴发布日志 |
+| 运维命令与 API 导航 | [SSH 命令菜单](COMMANDS.md)、[网站 API 目录](API.md)、[扩展接口索引](../MR_SHAW_API_AND_RELEASE.md)，不粘贴发布日志 |
 | 可执行的服务端调用示例、机器可读合同 | `examples/`、`docs/contracts/`，从对应功能说明链接进入；不含真实密钥或特定网站的付款逻辑 |
 | 测试、配对 SHA、Actions、镜像摘要、服务器验收 | 对应功能发布页；旧快照保留在 docs/releases |
 | 通用发布门槛 | [发布检查清单](../RELEASE_CHECKLIST.md)，每次从未勾选状态开始 |
