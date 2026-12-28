@@ -59,6 +59,28 @@ class DedicatedAccessClient:
     def catalog(self):
         return self._request("GET", "/dedicated-nodes")
 
+    def line_access(self, username):
+        """Superadmin only. Read choices, saved policy, revision and pending targets."""
+        state = self._request("GET", f"/user/{quote(username, safe='')}/line-access")
+        if state.get("capability") != "user-line-access-v1" or state.get("username") != username:
+            raise ValueError("Panel does not support this account's line settings")
+        return state
+
+    def set_lines(self, username, revision, line_ids):
+        """Replace the selection; never treat an empty selection as restore-default."""
+        if not isinstance(line_ids, list) or not line_ids or len(set(line_ids)) != len(line_ids):
+            raise ValueError("Choose one or more distinct lines")
+        return self._write_lines(username, revision, "selected", line_ids)
+
+    def restore_default_lines(self, username, revision):
+        """Explicitly restore public and independently granted lines."""
+        return self._write_lines(username, revision, "default", [])
+
+    def _write_lines(self, username, revision, mode, line_ids):
+        return self._request("PUT", f"/user/{quote(username, safe='')}/line-access", {
+            "mode": mode, "line_ids": line_ids, "expected_revision": revision,
+        })
+
     def user_access(self, username):
         return self._request("GET", f"/user/{quote(username, safe='')}/dedicated-nodes")
 

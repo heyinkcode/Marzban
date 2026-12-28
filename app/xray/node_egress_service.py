@@ -75,15 +75,16 @@ def apply(db, dbnode, profile):
         except Exception:
             db.rollback()
             try:
-                base, _, _ = prepare_config(xray.config.include_db_users(), dbnode.id, dbnode)
+                base, mode, revision = prepare_config(xray.config.include_db_users(), dbnode.id, dbnode)
                 node.restart(for_node(base, previous, health))
+                acknowledge(node, mode, revision, base)
             except Exception:
                 raise EgressError("SAVE_FAILED_ROLLBACK_UNCONFIRMED", 503) from None
             raise EgressError("SAVE_FAILED_ROLLED_BACK", 503) from None
         # Reconciliation is best effort after an acknowledged, persisted
         # change. Its failure must not masquerade as a failed database save.
         try:
-            acknowledge(node, mode, revision)
+            acknowledge(node, mode, revision, base)
             xray.operations.sync_node_device_policies(dbnode.id)
         except Exception:
             from app import logger

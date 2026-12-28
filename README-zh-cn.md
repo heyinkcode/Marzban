@@ -55,6 +55,12 @@
 
 > **Marzban 社区扩展版：** 基于 [Gozargah/Marzban](https://github.com/Gozargah/Marzban)，提供逐节点出口管理、中转、运行状态及 HWID 登记控制。使用方法和能力边界见 [功能说明](FORK_FEATURES.md) 与 [文档中心](docs/README.md)。
 
+**已安装主控 · [命令菜单](docs/COMMANDS.md)**：在主控服务器 SSH 终端查看可用命令：
+
+```bash
+sudo marzban help
+```
+
 <p align="center">
   <a href="https://github.com/gozargah/marzban" target="_blank" rel="noopener noreferrer" >
     <img src="https://github.com/Gozargah/Marzban-docs/raw/master/screenshots/preview.png" alt="Marzban screenshots" width="600" height="auto">

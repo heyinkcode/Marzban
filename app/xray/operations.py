@@ -167,7 +167,8 @@ def update_user(dbuser: "DBUser"):
 
 def _device_account_targets():
     """Probe each Node once, isolating unavailable peers from healthy cores."""
-    targets = [(xray.api, "main")]
+    from app.xray.node_access import GuardedNodeAPI
+    targets = [(GuardedNodeAPI(None, xray.api), "main")]
     for node_id, node in list(xray.nodes.items()):
         try:
             if node.connected and node.started:
@@ -458,6 +459,9 @@ def _operate_node(node_id, config, restart, automatic):
         from app.xray.node_access import prepare_config, acknowledge
         config, access_mode, access_revision = prepare_config(config, node_id, dbnode)
         node.access_mode = access_mode
+        # A remote /start can acknowledge an already-running, stale configuration.
+        if getattr(config, "line_scopes", None) or vars(node).get("line_scopes") or vars(node).get("line_errors"):
+            restart = True
         if access_mode == "restricted" and getattr(node, "access_applied_revision", None) != access_revision:
             restart = True
         config = for_node(config, egress, node.get_health()
@@ -468,7 +472,7 @@ def _operate_node(node_id, config, restart, automatic):
             node.restart(config)
         else:
             node.start(config)
-        acknowledge(node, access_mode, access_revision)
+        acknowledge(node, access_mode, access_revision, config)
         stage = "Read Xray version"
         version = node.get_version()
         # Connection readiness is independent of the best-effort, potentially

@@ -25,9 +25,16 @@ class HostBindings:
 
     def __init__(self, db):
         self.modes = {}
+        self.disabled = set()
         self.by_address = {}
-        for node in db.query(Node.id, Node.address, Node.access_mode):
+        self.created = {}
+        self.destinations = {}
+        for node in db.query(Node.id, Node.address, Node.access_mode, Node.created_at, Node.status):
             self.modes[node.id] = node.access_mode
+            if getattr(node.status, "value", node.status) == "disabled":
+                self.disabled.add(node.id)
+            self.created[node.id] = str(node.created_at)
+            self.destinations.setdefault(address_key(node.address), set()).add(node.id)
             if node.access_mode != "public":
                 self.by_address.setdefault(address_key(node.address), set()).add(node.id)
 
@@ -140,10 +147,14 @@ def state(db, actor, username, node_id, operation=None):
     node = authorized_node(db, actor, node_id)
     runtime = runtime_state(node)
     granted = node.access_mode == "restricted" and has_grant(db, node_id, user)
+    from app.db.line_access import scopes
+    tags_in_scope = scopes(db, node_id, user.id).get(user.id)
+    excluded = tags_in_scope is not None and not any(
+        tags_in_scope.intersection(tags) for tags in user.inbounds.values())
     supported = any(getattr(protocol, "value", protocol) in SUPPORTED_PROTOCOLS and tags
                     for protocol, tags in user.inbounds.items())
     result = {"node_id": node_id, "username": user.username, "granted": granted,
-              "effective": granted and is_usable(user) and supported and runtime["sync_state"] == "synced",
+              "effective": granted and not excluded and is_usable(user) and supported and runtime["sync_state"] == "synced",
               **runtime}
     if operation is not None:
         result.update(operation_id=operation.operation_id, requested_granted=operation.granted,
@@ -152,6 +163,15 @@ def state(db, actor, username, node_id, operation=None):
         result["detail"] = "USER_INACTIVE_EXPIRED_OR_OVER_QUOTA"
     elif granted and not supported:
         result["detail"] = "NO_SUPPORTED_PROTOCOL"
+    elif granted and excluded:
+        result["detail"] = "OUTSIDE_USER_LINE_ACCESS"
+    elif granted and tags_in_scope is not None:
+        from app import xray
+        live = xray.nodes.get(node_id)
+        if (getattr(live, "line_scopes", {}).get(user.id) != tags_in_scope
+                or user.id in getattr(live, "line_errors", set())):
+            result["effective"] = False
+            result["detail"] = "USER_LINE_ACCESS_PENDING"
     return result
 
 
@@ -203,25 +223,32 @@ def change_grant(db, actor, username, node_id, request, granted):
     return operation, False
 
 
-def filter_hosts(hosts, username=None, created_at=None, protocol=None):
+def filter_hosts(hosts, username=None, created_at=None, protocol=None, tag=None):
     """Fail closed for unbound/ambiguous dedicated endpoints, including relays."""
     if not hosts:
         return hosts
     from app.db import GetDB
     with GetDB() as db:
         bindings = HostBindings(db)
-        if not bindings.by_address:
-            return [h for h in hosts if h.get("node_id") is None or h["node_id"] in bindings.modes]
+        from app.db.line_access import line_id, selection
         user = db.query(User).filter(User.username == username).first() if username else None
         if user is not None and (created_at is None or user.created_at != created_at):
-            user = None
+            return []
+        chosen = selection(user.line_access, user.created_at) if user is not None else None
+        if chosen is not None and (not is_usable(user) or protocol not in SUPPORTED_PROTOCOLS):
+            return []
         allowed = {key for key, mode in bindings.modes.items() if mode == "restricted"
                    and user is not None and is_usable(user) and has_grant(db, key, user)}
-        result = []
+        result, seen = [], set()
         for host in hosts:
             node_id = host.get("node_id")
             if bindings.error(node_id, host.get("address", [])):
                 continue
+            if chosen is not None:
+                key = line_id(bindings, tag, protocol, host)
+                if node_id in bindings.disabled or key not in chosen or key in seen:
+                    continue
+                seen.add(key)
             if (node_id is not None and bindings.modes[node_id] != "public"
                     and (node_id not in allowed or protocol not in SUPPORTED_PROTOCOLS)):
                 continue

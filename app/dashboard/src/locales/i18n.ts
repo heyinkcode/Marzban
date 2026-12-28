@@ -47,7 +47,7 @@ i18n
             backend: {
                 loadPath: joinPaths([
                     import.meta.env.BASE_URL,
-                    `statics/locales/{{lng}}.json`,
+                    `statics/locales/{{lng}}.json?v=line-access-1`,
                 ]),
             },
         },

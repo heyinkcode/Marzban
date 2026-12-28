@@ -1,5 +1,12 @@
 # Marzban 更新摘要
 
+## 2026-12-28 · 账号线路权限
+
+- [SSH 命令菜单](docs/COMMANDS.md)和[网站 API 目录](docs/API.md)集中在文档中心；[发布与验证进度](docs/releases/user-line-access-20261228.md)。
+
+- 超管可让单个账号只显示并使用指定线路，支持本机、公共和已授权专线。原账号默认不变。新增[通用 GET/PUT 接口、版本校验与同步状态](docs/USER_LINE_ACCESS.md)。
+- 主控新增表 `user_line_access`，迁移到 `a789bc01de23`；有指定范围时禁止降级。Node、部署脚本和 Xray 版本不变。
+
 ## 订阅主机与专线绑定
 
 - 固定后台任务模块加载顺序，避免部分 Linux 文件系统下先载入数据库任务造成主控启动时循环导入。

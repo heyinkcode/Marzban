@@ -139,9 +139,18 @@ class ManagedMainCore(XRayCore):
             threading.Thread(target=callback, daemon=True).start()
 
     def _ready(self, runtime):
+        from app import xray
+        from app.xray import line_access
+        unscoped = runtime
+        if self is xray.core:
+            # Includes egress changes and rollback. Never send the local mask to a remote.
+            runtime = line_access.scope_config(runtime, None)
         self._launch(runtime)
         self._wait_ready(runtime)
-        self._last_config = deepcopy(runtime)
+        if self is xray.core:
+            line_access.acknowledge(self, runtime)
+        # A later rollback applies the then-current line policy, not this generation's mask.
+        self._last_config = deepcopy(unscoped)
         for callback in self._on_start_funcs:
             threading.Thread(target=callback, daemon=True).start()
 

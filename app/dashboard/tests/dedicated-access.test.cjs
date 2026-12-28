@@ -60,6 +60,21 @@ test('receipt is read-only and unsupported panel catalog is rejected', async () 
   await assert.rejects(api.loadUserAccess('user'),/UNSUPPORTED_DEDICATED_ACCESS/);
   assert.ok(requests.every(request => !request.options.body));
 });
+test('line preferences use versioned replacement without touching grants or retrying', async () => {
+  const state = {capability:'user-line-access-v1', username:'test@sample', revision:'first',
+    lines:[], line_ids:[], mode:'default'};
+  const {api, requests} = load(() => state);
+  await api.lineAccess(state.username);
+  const draft = {mode:'selected', line_ids:['line'], expected_revision:'first'};
+  await api.lineAccess(state.username, draft);
+  assert.equal(requests.length,2);
+  assert.equal(requests[0].options.body,undefined);
+  assert.equal(requests[1].options.method,'PUT');
+  assert.ok(requests.every(r => r.options.retry===0 && r.url==='/user/test%40sample/line-access'));
+  assert.deepEqual(requests[1].options.body,draft);
+  await assert.rejects(api.lineAccess('another'), /INVALID_LINE_ACCESS/);
+  await assert.rejects(load().api.lineAccess('test'), /INVALID_LINE_ACCESS/);
+});
 test('public reopening confirmation is scoped to node policy endpoint', async () => {
   const {api, requests} = load();
   await api.saveNodePolicy(3,'public',true);
@@ -85,7 +100,7 @@ test('new UI uses original modals with pending feedback and no batch or reset en
 });
 test('all dedicated strings are present in all four existing languages', () => {
   const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'public/statics/locales/en.json'),'utf8')))
-    .filter(key=>key.startsWith('dedicated.'));
+    .filter(key=>key.startsWith('dedicated.') || key.startsWith('lines.'));
   assert.ok(keys.length>35);
   for (const lang of ['zh','en','ru','fa']) {
     const strings = JSON.parse(fs.readFileSync(path.join(root,`public/statics/locales/${lang}.json`),'utf8'));

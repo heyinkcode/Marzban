@@ -4,6 +4,7 @@ import socket
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
 
 import test_dedicated_access as fixtures
@@ -174,8 +175,81 @@ class DedicatedCoreRuntimeTests(unittest.TestCase):
         with self.assertRaises((EOFError, OSError, TimeoutError)):
             self.socks_request(alice)
 
+    def test_line_policy_removes_old_shared_and_device_credentials_on_a_public_core(self):
+        f = self.fixture
+        from test_node_relay import original_host
+        f.hosts[TAG].append(original_host("Local", "local.example.invalid"))
+        private_key = str(uuid4())
+        f.db.add(UserDevice(user_id=f.user.id, hwid_hash="c" * 64,
+                            credentials={"vless": {"id": private_key}}))
+        f.db.commit()
+        shared = f.user.proxies[0].settings["id"]
+        other = f.other_user.proxies[0].settings["id"]
+        self.core.restart(self.base.include_db_users())
+        self.remote.access_mode = "public"
+        f.nodes[f.public.id] = self.remote
+        f.nodes[f.private.id] = fixtures.FakeNode()
+        node_access.acknowledge(f.nodes[f.private.id], "restricted", 1)
+        path = "/api/user/alice/line-access"
+        self.assertEqual(self.request(shared), b"pong")
+        self.assertEqual(self.request(private_key), b"pong")
+        with patch.object(xray, "core", type("OfflineCore", (), {"started": False,
+                          "lifecycle_lock": threading.Lock()})()):
+            state = f.http("GET", path, actor="root_admin")[1]
+            local = next(x["line_id"] for x in state["lines"] if x["kind"] == "main")
+            for mode, ids in [("selected", [local]), ("default", [])]:
+                code, state, _ = f.http("PUT", path, dict(mode=mode, line_ids=ids,
+                    expected_revision=state["revision"]), actor="root_admin")
+                self.assertEqual(code, 202, state)  # only the simulated main is offline
+                self.assertEqual(state["failed_targets"], [])
+                self.assertEqual(state["pending_targets"], ["main"])
+                self.assertEqual(self.request(other), b"pong")
+                for key in (shared, private_key):
+                    if ids:
+                        self.assert_denied(key)
+                    else:
+                        self.assertEqual(self.request(key), b"pong")
+
     def test_real_vmess_authorization_and_revocation(self):
         self.generic_protocol_flow()
+
+    def check_line_scope_on_granted_node(self):
+        f = self.fixture
+        key = "password" if self.protocol == "trojan" else "id"
+        client = self.socks_client(f.user.proxies[0].settings[key])
+        path = "/api/user/alice/line-access"
+        self.assertEqual(f.access()[0], 200)
+        self.assertEqual(self.socks_request(client), b"pong")
+        main = type("Main", (), {"started": True, "lifecycle_lock": threading.Lock()})()
+        with patch.object(xray, "core", main), patch.object(xray, "api", Mock()):
+            for target in ("public", "restricted"):
+                state = f.http("GET", path, actor="root_admin")[1]
+                line = next(row["line_id"] for row in state["lines"] if row["kind"] == target)
+                code, result, _ = f.http("PUT", path, dict(mode="selected", line_ids=[line],
+                    expected_revision=state["revision"]), actor="root_admin")
+                self.assertEqual(code, 200, result)
+                grant = f.access("GET")[1]
+                self.assertTrue(grant["granted"])
+                self.assertEqual(grant["effective"], target == "restricted")
+                if target == "public":
+                    before = len(self.hits)
+                    with self.assertRaises((EOFError, OSError, TimeoutError)):
+                        self.socks_request(client)
+                    # Reconnect must not restore access from the grant alone.
+                    self.remote.access_applied_revision = None
+                    node_access.reconcile(f.private.id)
+                    self.assertEqual(f.http("GET", path, actor="root_admin")[1]["sync_state"], "synced")
+                    with self.assertRaises((EOFError, OSError, TimeoutError)):
+                        self.socks_request(client)
+                    self.assertEqual(len(self.hits), before)
+                else:
+                    self.assertEqual(self.socks_request(client), b"pong")
+
+    def test_vmess_line_scope_survives_dedicated_reconnect(self):
+        self.check_line_scope_on_granted_node()
+
+    def test_trojan_line_scope_survives_dedicated_reconnect(self):
+        self.check_line_scope_on_granted_node()
 
     def test_real_trojan_authorization_and_revocation(self):
         self.generic_protocol_flow()
